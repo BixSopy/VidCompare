@@ -22,6 +22,11 @@ class TorrentError(ValueError):
     pass
 
 
+def is_sample(name: str, size: int) -> bool:
+    """Petit extrait d'essai joint à une release : ce n'est pas la vidéo."""
+    return "sample" in posixpath.basename(name.replace("\\", "/")).lower() and size < 100_000_000
+
+
 @dataclass
 class TorrentInfo:
     name: str
@@ -33,6 +38,12 @@ class TorrentInfo:
     @property
     def total(self) -> int:
         return sum(s for _, s in self.files)
+
+    @property
+    def several_videos(self) -> bool:
+        """Saison ou lot : les extraits d'essai (« sample ») ne comptent pas."""
+        return sum(1 for n, s in self.files
+                   if Path(n).suffix.lower() in VIDEO_EXT and not is_sample(n, s)) > 1
 
     def main_file(self) -> tuple[str, int] | None:
         videos = [f for f in self.files if Path(f[0]).suffix.lower() in VIDEO_EXT]
@@ -157,7 +168,10 @@ def _hdr_from_claims(c: NameClaims) -> str:
     return "SDR"
 
 
-def torrent_to_media(tor: TorrentInfo, runtime_min: int = DEFAULT_RUNTIME_MIN) -> MediaInfo:
+def torrent_to_media(tor: TorrentInfo, runtime_min: int = DEFAULT_RUNTIME_MIN,
+                     known_seconds: float | None = None) -> MediaInfo:
+    """`known_seconds` : durée lue dans le fichier comparé. Elle remplace la durée supposée, sauf pour
+    une saison ou un lot, où rien ne dit à quelle vidéo elle correspond."""
     main = tor.main_file()
     fname = posixpath.basename(main[0]) if main else tor.name
     size = main[1] if main else 0
@@ -165,7 +179,7 @@ def torrent_to_media(tor: TorrentInfo, runtime_min: int = DEFAULT_RUNTIME_MIN) -
     info = MediaInfo(path=tor.name, filename=tor.name, size_bytes=size, from_name=True, claims=claims,
                      container="torrent" if tor.kind == "torrent" else "magnet")
     info.notes.append(t("tor.note_estimated"))
-    if tor.kind == "torrent" and len([f for f in tor.files if Path(f[0]).suffix.lower() in VIDEO_EXT]) > 1:
+    if tor.several_videos:
         info.notes.append(t("tor.note_multi"))
 
     res = _RES.get(claims.resolution or "")
@@ -188,12 +202,15 @@ def torrent_to_media(tor: TorrentInfo, runtime_min: int = DEFAULT_RUNTIME_MIN) -
                                      language=None, title=None, lossless=label in _LOSSLESS))
 
     if size > 0 and tor.size_known:
-        info.duration = runtime_min * 60
+        known = None if tor.several_videos else known_seconds
+        info.duration = known or runtime_min * 60
         total_bps = size * 8 / info.duration
         audio_bps = 3_000_000 if any(a.lossless for a in info.audio) else 600_000
         info.video_bitrate = max(int(total_bps - audio_bps), 0) or None
         info.video_bitrate_estimated = True
-        info.notes.append(t("tor.note_runtime", min=runtime_min))
+        info.runtime_borrowed = bool(known)
+        info.notes.append(t("tor.note_runtime_known", min=round(known / 60)) if known
+                          else t("tor.note_runtime", min=runtime_min))
     else:
         info.notes.append(t("tor.note_size"))
     return info

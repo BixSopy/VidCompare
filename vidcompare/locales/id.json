@@ -79,6 +79,7 @@
   "chk.no_hdr": "Nama menyebut HDR, tetapi videonya SDR.",
   "chk.no_hdr10plus": "HDR10+ disebutkan tetapi tidak terdeteksi (deteksi dilakukan pada frame pertama).",
   "chk.no_lang": "Tidak ada trek audio maupun subtitel dalam bahasa {language}.",
+  "chk.lang_unknown": "Bahasa tidak diketahui: nama tidak menunjukkan apakah {language} tersedia. Harap periksa.",
   "chk.no_video": "Tidak ditemukan trek video.",
   "chk.partial": "Analisis rinci tidak dapat dilakukan: hanya nama dan sumber yang dinilai.",
   "chk.remux_lossy": "Remux tanpa audio HD lossless: trek aslinya mungkin telah dihapus.",
@@ -152,6 +153,7 @@
   "tor.note_estimated": "Diperkirakan dari nama torrent: berkas tidak dibaca.",
   "tor.note_multi": "Beberapa berkas video (musim atau paket): hanya yang terbesar dianalisis.",
   "tor.note_runtime": "Bitrate diperkirakan dengan durasi asumsi {min} mnt.",
+  "tor.note_runtime_known": "Bitrate diperkirakan dengan durasi file lainnya ({min} mnt).",
   "tor.note_size": "Ukuran tidak diketahui: bitrate tidak dapat diperkirakan.",
   "tor.too_deep": "Struktur berkas torrent terlalu bersarang.",
   "tor.truncated": "Berkas torrent terpotong.",
@@ -376,5 +378,7 @@
   "web.update_failed": "Tidak dapat menghubungi GitHub untuk memeriksa pembaruan.",
   "web.update_available": "Versi {version} tersedia.",
   "web.update_none": "Anda sudah memakai versi terbaru ({version}).",
-  "ui.scan_listing": "Mencari video di folder Anda…"
+  "ui.scan_listing": "Mencari video di folder Anda…",
+  "ui.unreadable_title": "File tidak terbaca",
+  "ui.unreadable_sub": "File ini tidak dapat dianalisis: tidak ada dalam daftar di atas."
 }

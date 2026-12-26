@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from .i18n import t
 from .metrics import fmt
-from .models import Comparison, Evaluation
+from .models import Comparison, Evaluation, score_gap
 
 
 def verdict(cmp: Comparison) -> str:
-    diff = cmp.total_a - cmp.total_b
+    diff = cmp.gap
     if not cmp.contributions:
         return t("rep.no_criteria")
     if cmp.winner == "égalité":          # « égalité » est l'identifiant interne d'une égalité, jamais affiché
@@ -39,7 +39,7 @@ def size_line(cmp: Comparison) -> str | None:
     (big, small, tb, ts) = ("A", "B", cmp.total_a, cmp.total_b) if ga > gb else ("B", "A", cmp.total_b, cmp.total_a)
     gbig, gsmall = max(ga, gb), min(ga, gb)
     extra = gbig - gsmall
-    gain = tb - ts
+    gain = score_gap(tb, ts)
     common = dict(big=big, small=small, extra=fmt(extra), gbig=fmt(gbig), gsmall=fmt(gsmall))
     if gain <= 0.5:
         return t("rep.size_no_gain", **common)

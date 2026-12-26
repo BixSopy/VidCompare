@@ -7,7 +7,7 @@ from .i18n import LANGUAGES, t
 from .metrics import (bitrate_score, bits_per_pixel, fmt, mbps, normalized_bpp,
                       resolution_tier)
 from .models import (CategoryResult, Comparison, Contribution, Evaluation,
-                     MediaInfo, SourceResolution, Warn)
+                     MediaInfo, SourceResolution, Warn, score_gap)
 from .parse_name import NameClaims, parse_name
 
 # --- tables de la matrice (voir « Matrice Qualité Vidéo ») ----------------
@@ -198,6 +198,7 @@ def evaluate(info: MediaInfo, claims: NameClaims | None = None, device: Device |
     src = resolve_source(info, claims)
     cats: dict[str, CategoryResult] = {}
     dev_notes: list[str] = []
+    dev_warns: list[Warn] = []
     adjusts: list[tuple] = []
 
     def put(key, value, score, detail=""):
@@ -211,10 +212,16 @@ def evaluate(info: MediaInfo, claims: NameClaims | None = None, device: Device |
     has_audio_lang, has_sub_lang = has_language(info, claims, lang_code)
     if lang in LANG_PENALTY and not info.partial:
         missing = not has_audio_lang if lang == "audio" else not (has_audio_lang or has_sub_lang)
+        # Un nom de release qui ne dit rien de la langue ne prouve pas son absence.
+        unknown = info.from_name and not (has_audio_lang or has_sub_lang)
+        if unknown:
+            dev_warns.append(Warn("warn", t("chk.lang_unknown", language=lang_name(lang_code))))
         if missing:
-            why = t("adjust.lang_unknown") if info.from_name else t(
+            # « audio ou sous-titres » : rien n'est retiré pour une langue inconnue ; audio obligatoire : si.
+            points = 0.0 if unknown and lang == "any" else -LANG_PENALTY[lang]
+            why = t("adjust.lang_unknown") if unknown else t(
                 "adjust.lang_no_audio" if lang == "audio" else "adjust.lang_none")
-            adjusts.append(("lang", t("adjust.lang"), -LANG_PENALTY[lang], f"{why} ({-LANG_PENALTY[lang]:+g})"))
+            adjusts.append(("lang", t("adjust.lang"), points, f"{why} ({points:+g})" if points else why))
         else:
             adjusts.append(("lang", t("adjust.lang"), 0.0, t("adjust.lang_ok", language=lang_name(lang_code))))
 
@@ -222,7 +229,7 @@ def evaluate(info: MediaInfo, claims: NameClaims | None = None, device: Device |
 
     def finish() -> Evaluation:
         warns = checks.run_checks(info, claims, src, audio_score=_audio_score, lang_mode=lang, lang_code=lang_code)
-        warns += [Warn("info", n) for n in dev_notes]
+        warns += dev_warns + [Warn("info", n) for n in dev_notes]
         return Evaluation(info, src, cats, warns, adjusts=adjusts)
 
     if info.partial:
@@ -347,6 +354,6 @@ def compare(a: Evaluation, b: Evaluation, weights: dict[str, float] | None = Non
             key, label, CategoryResult(key, label, pa[3] if pa else "—", None),
             CategoryResult(key, label, pb[3] if pb else "—", None), va - vb))
     total_a, total_b = max(0.0, min(100.0, total_a)), max(0.0, min(100.0, total_b))
-    diff = total_a - total_b
+    diff = score_gap(total_a, total_b)
     winner = "A" if diff >= 1 else "B" if diff <= -1 else "égalité"
     return Comparison(a, b, total_a, total_b, contribs, winner, partial)

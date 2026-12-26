@@ -1,10 +1,11 @@
 """Historique des comparaisons, gardé dans `%APPDATA%\\VidCompare\\historique.json`."""
 from __future__ import annotations
 
-import json
 import os
 from datetime import datetime
 from pathlib import Path
+
+from . import storage
 
 MAX_ENTRIES = 500
 
@@ -16,42 +17,57 @@ def default_path() -> Path:
 class History:
     def __init__(self, path: Path | None = None):
         self.path = path or default_path()
+        self.entries: list[dict] = []
+        self._stamp = None
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Relit le fichier s'il a été modifié par un autre programme."""
+        now = storage.stamp(self.path)
+        if now != self._stamp:
+            self._stamp = now
+            self.entries = storage.read_json(self.path, [])
+
+    def _change(self, edit) -> None:
         try:
-            self.entries: list[dict] = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            self.entries = []
+            with storage.locked(self.path):
+                self._stamp = None
+                self.refresh()
+                edit()
+                storage.write_json(self.path, self.entries)
+                self._stamp = storage.stamp(self.path)
+        except OSError:
+            edit()     # l'historique est un confort : une erreur d'écriture ne doit rien bloquer
 
     def record(self, a: dict, b: dict, winner: str, profile: str, now: datetime | None = None) -> None:
         """Ajoute une comparaison. Si la même paire vient d'être comparée, on met à jour la ligne."""
         entry = {"date": (now or datetime.now()).strftime("%Y-%m-%d %H:%M"),
                  "a": a, "b": b, "winner": winner, "profile": profile}
-        same = [i for i, e in enumerate(self.entries)
-                if e["a"].get("source") == a.get("source") and e["b"].get("source") == b.get("source")]
-        if same:
-            self.entries.pop(same[-1])
-        self.entries.append(entry)
-        del self.entries[:-MAX_ENTRIES]
-        self.save()
+
+        def edit():
+            same = [i for i, e in enumerate(self.entries)
+                    if e["a"].get("source") == a.get("source") and e["b"].get("source") == b.get("source")]
+            if same:
+                self.entries.pop(same[-1])
+            self.entries.append(entry)
+            del self.entries[:-MAX_ENTRIES]
+        self._change(edit)
 
     def remove(self, indexes: list[int]) -> None:
-        for i in sorted(set(indexes), reverse=True):
-            if 0 <= i < len(self.entries):
-                del self.entries[i]
-        self.save()
+        # Les numéros désignent la liste affichée : on retire ces comparaisons-là, où qu'elles soient maintenant.
+        doomed = [self.entries[i] for i in set(indexes) if 0 <= i < len(self.entries)]
+
+        def edit():
+            self.entries = [e for e in self.entries if e not in doomed]
+        self._change(edit)
 
     def clear(self) -> None:
-        self.entries = []
-        self.save()
+        def edit():
+            self.entries = []
+        self._change(edit)
 
     def newest_first(self) -> list[tuple[int, dict]]:
         return list(reversed(list(enumerate(self.entries))))
-
-    def save(self) -> None:
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(json.dumps(self.entries, ensure_ascii=False), encoding="utf-8")
-        except OSError:
-            pass   # l'historique est un confort : une erreur d'écriture ne doit rien bloquer
 
     def rows(self) -> list[dict]:
         from .i18n import t

@@ -8,6 +8,30 @@ Everything runs on your PC. No file is uploaded. The only network request is an 
 
 ![VidCompare comparing a 2160p Remux with a 1080p WEB-DL](docs/img/compare-en.png)
 
+## Use it inside Claude Code
+
+VidCompare ships a skill for [Claude Code](https://claude.com/claude-code): ask your question in plain words and Claude runs VidCompare from the command line. No window opens. This is a community plugin, not an official Anthropic integration.
+
+```
+/plugin marketplace add BixSopy/VidCompare
+/plugin install vidcompare@vidcompare
+```
+
+Example:
+
+> **You:** which of these two files is the best quality? `Film.1080p.WEB-DL.mkv` and `Film.720p.WEBRip.mp4`
+>
+> **Claude:** The 1080p WEB-DL is better: 59.1/100 against 42.0/100. It has a much higher video bitrate (about 8.2 Mb/s against 0.9) and more pixels (1080p against 720p). Both have mono sound and no HDR. These scores come from technical metadata, not from looking at the picture; I can measure VMAF or extract frames if you want.
+
+Claude can also rank a folder, list what is worth upgrading, extract side-by-side frames, measure VMAF, and read or change your history and settings (it changes them only when you ask).
+
+You need:
+
+- **Claude Code on the PC where the videos are.** The claude.ai web chat cannot read your files.
+- **Python 3.11 or newer** (`winget install Python.Python.3.13`) and **FFmpeg** (`winget install Gyan.FFmpeg`). Claude offers to install them if they are missing. The desktop app is not needed.
+
+File names and analysis results are part of your conversation with Claude, so they are sent to Anthropic. The video files themselves are not uploaded, except frames you ask Claude to look at.
+
 ## What it looks at
 
 Source (Remux, BluRay, WEB-DL...), resolution, video bitrate and codec, HDR (HDR10, HDR10+, Dolby Vision), audio format and channels (TrueHD Atmos, DTS-HD MA...), and what your hardware can actually play. It also flags suspicious files: a "Remux" with a low bitrate, a "4K" that is upscaled, a missing audio track.
@@ -16,7 +40,7 @@ Source (Remux, BluRay, WEB-DL...), resolution, video bitrate and codec, HDR (HDR
 - **Library**: rank many files, find which movies or seasons would gain the most from a better version. VidCompare says what to look for, not where to find it.
 - **Settings**: weighting profiles, your TV and sound system, preferred track language, group reputation, theme (Cinema or pure-black OLED).
 - **10 languages**: English, 中文, हिन्दी, Español, العربية, Français, বাংলা, Português, Русский, Bahasa Indonesia. The default follows Windows.
-- **Command line**: `VidCompare` or `python -m vidcompare.cli A.mkv B.mkv --lang en`.
+- **Command line**: everything the window does, with `--json` output: `python -m vidcompare A.mkv B.mkv --lang en`, `python -m vidcompare --help`.
 
 Torrent files and magnet links are only *read* for their names and sizes, to estimate quality. VidCompare does not search for, download or share anything, and will not.
 

@@ -79,6 +79,7 @@
   "chk.no_hdr": "Le nom annonce du HDR, mais la vidéo est en SDR.",
   "chk.no_hdr10plus": "HDR10+ annoncé mais non détecté (la détection se fait sur la première image).",
   "chk.no_lang": "Ni piste audio ni sous-titres en {language}.",
+  "chk.lang_unknown": "Langue inconnue : le nom ne dit pas si la langue souhaitée ({language}) est présente. À vérifier.",
   "chk.no_video": "Aucune piste vidéo trouvée.",
   "chk.partial": "Analyse détaillée impossible : seuls le nom et la source sont notés.",
   "chk.remux_lossy": "Remux sans audio HD sans perte : la piste d'origine a peut-être été retirée.",
@@ -152,6 +153,7 @@
   "tor.note_estimated": "Estimé d'après le nom du torrent : le fichier n'a pas été lu.",
   "tor.note_multi": "Plusieurs fichiers vidéo (saison ou lot) : seul le plus gros est analysé.",
   "tor.note_runtime": "Débit estimé avec une durée supposée de {min} min.",
+  "tor.note_runtime_known": "Débit estimé avec la durée de l'autre fichier ({min} min).",
   "tor.note_size": "Taille inconnue : le débit ne peut pas être estimé.",
   "tor.too_deep": "Fichier torrent trop imbriqué.",
   "tor.truncated": "Fichier torrent tronqué.",
@@ -376,5 +378,7 @@
   "web.update_failed": "Impossible de joindre GitHub pour vérifier les mises à jour.",
   "web.update_available": "La version {version} est disponible.",
   "web.update_none": "Vous avez la dernière version ({version}).",
-  "ui.scan_listing": "Recherche des vidéos dans vos dossiers…"
+  "ui.scan_listing": "Recherche des vidéos dans vos dossiers…",
+  "ui.unreadable_title": "Fichiers illisibles",
+  "ui.unreadable_sub": "Ces fichiers n'ont pas pu être analysés : ils sont absents des listes ci-dessus."
 }

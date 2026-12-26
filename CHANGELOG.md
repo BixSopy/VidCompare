@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+- Claude Code plugin and skill: ask Claude which file is better, without opening the app.
+- Command line now covers everything the window does, with JSON output. It uses the saved settings (profile, hardware, languages, runtime), where it used fixed defaults before.
+- Comparing a torrent or magnet with a file: its bitrate is estimated from the file's real duration.
+- Unknown track language (torrent or magnet name): no penalty in "audio or subtitles" mode, with a warning.
+- Library scan: unreadable files are listed.
+- Score gap is computed from the rounded scores.
+- Settings, history and cache are written safely when two programs run at once.
+
 ## 6.1.2
 - Visual feedback for every action: spinner on the clicked button, progress bar at the top of the window, and an immediate "looking for videos" banner when scanning or adding large folders (the folder walk no longer freezes the screen).
 - App icon.

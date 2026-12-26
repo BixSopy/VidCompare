@@ -7,6 +7,30 @@ Tout se passe sur votre PC : aucun envoi de fichier. Seule requête réseau : la
 
 ![VidCompare](docs/img/compare-en.png)
 
+## L'utiliser directement dans Claude Code
+
+VidCompare fournit une skill pour [Claude Code](https://claude.com/claude-code) : vous posez la question avec vos mots et Claude lance VidCompare en ligne de commande, sans ouvrir de fenêtre. C'est un plugin communautaire, pas une intégration officielle d'Anthropic.
+
+```
+/plugin marketplace add BixSopy/VidCompare
+/plugin install vidcompare@vidcompare
+```
+
+Exemple :
+
+> **Vous :** c'est quoi la meilleure qualité entre ces deux fichiers ? `Film.1080p.WEB-DL.mkv` et `Film.720p.WEBRip.mp4`
+>
+> **Claude :** Le 1080p WEB-DL est meilleur : 59,1/100 contre 42,0/100. Son débit vidéo est bien plus élevé (environ 8,2 Mb/s contre 0,9) et il a plus de pixels (1080p contre 720p). Les deux ont un son mono et pas de HDR. Ces notes viennent des caractéristiques techniques, pas d'un examen de l'image ; je peux mesurer le VMAF ou extraire des images si vous voulez.
+
+Claude peut aussi classer un dossier, lister ce qui mérite une meilleure version, extraire des images côte à côte, mesurer le VMAF, et lire ou modifier l'historique et les réglages (il ne les modifie que si vous le demandez).
+
+Il faut :
+
+- **Claude Code sur le PC où sont les vidéos.** Le chat web claude.ai ne peut pas lire vos fichiers.
+- **Python 3.11 ou plus** (`winget install Python.Python.3.13`) et **FFmpeg** (`winget install Gyan.FFmpeg`). Claude propose de les installer s'ils manquent. L'application de bureau n'est pas nécessaire.
+
+Les noms de fichiers et les résultats d'analyse font partie de votre conversation avec Claude, donc ils sont envoyés à Anthropic. Les vidéos ne sont pas envoyées, sauf les images extraites que vous demandez à Claude de regarder.
+
 ## Lancer
 
 Double-cliquez sur `lancer.bat` (il crée l'environnement Python au premier lancement).
@@ -15,6 +39,10 @@ En ligne de commande :
     lancer.bat                      # fenêtre
     lancer.bat A.mkv B.mkv          # rapport texte
     lancer.bat A.mkv B.mkv --profil "Home cinéma"
+
+Tout ce que fait la fenêtre existe aussi en ligne de commande, avec une sortie JSON (`--json`) :
+`comparer`, `noter`, `classer`, `bibliotheque`, `historique`, `reglages`, `images`, `vmaf`, `maj`.
+Aide : `python -m vidcompare --help`.
 
 ## Nouveautés de la V6 (10 langues)
 

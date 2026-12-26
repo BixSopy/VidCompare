@@ -1,0 +1,9 @@
+{
+  "name": "vidcompare",
+  "description": "Compare the quality of video files, torrents, magnet links or MediaInfo reports from Claude Code, without opening any window. Community plugin, not affiliated with Anthropic.",
+  "author": { "name": "BixSopy", "url": "https://github.com/BixSopy" },
+  "homepage": "https://github.com/BixSopy/VidCompare",
+  "repository": "https://github.com/BixSopy/VidCompare",
+  "license": "MIT",
+  "keywords": ["video", "quality", "ffmpeg", "vmaf", "hdr", "dolby-vision"]
+}

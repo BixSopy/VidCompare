@@ -141,7 +141,7 @@ def test_upgrade_lists_are_paginated(api):
     assert len(api.up_more("films")["library"]["films"]) == 100
     assert len(api.up_more("films")["library"]["films"]) == 120 and len(api.up_more("films")["library"]["films"]) == 120
     api.up_set_level("Correct (1080p BluRay)")                   # changer de niveau repart de la première page
-    assert len(api._up_limit) == 2 and api._up_limit["films"] == 50
+    assert api._up_limit["films"] == 50 and api._up_limit["series"] == 50
 
 
 def test_scan_and_interactive_work_use_separate_pools(api):

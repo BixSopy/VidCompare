@@ -79,6 +79,7 @@
   "chk.no_hdr": "名称标明 HDR，但视频为 SDR。",
   "chk.no_hdr10plus": "名称标明 HDR10+，但未检测到（仅检测第一帧）。",
   "chk.no_lang": "没有{language}的音轨或字幕。",
+  "chk.lang_unknown": "语言未知：文件名未说明是否包含{language}，请自行核对。",
   "chk.no_video": "未找到视频轨道。",
   "chk.partial": "无法进行详细分析：仅对名称和片源评分。",
   "chk.remux_lossy": "Remux 却没有无损高清音频：原始音轨可能已被移除。",
@@ -152,6 +153,7 @@
   "tor.note_estimated": "根据 torrent 名称估算：文件未被读取。",
   "tor.note_multi": "含有多个视频文件（整季或合集）：仅分析最大的一个。",
   "tor.note_runtime": "码率按假定时长 {min} 分钟估算。",
+  "tor.note_runtime_known": "码率按另一个文件的时长估算（{min} 分钟）。",
   "tor.note_size": "大小未知：无法估算码率。",
   "tor.too_deep": "Torrent 文件嵌套过深。",
   "tor.truncated": "Torrent 文件不完整。",
@@ -376,5 +378,7 @@
   "web.update_failed": "无法连接 GitHub 检查更新。",
   "web.update_available": "版本 {version} 已发布。",
   "web.update_none": "您已使用最新版本（{version}）。",
-  "ui.scan_listing": "正在您的文件夹中查找视频…"
+  "ui.scan_listing": "正在您的文件夹中查找视频…",
+  "ui.unreadable_title": "无法读取的文件",
+  "ui.unreadable_sub": "这些文件无法分析，未列入上面的列表。"
 }

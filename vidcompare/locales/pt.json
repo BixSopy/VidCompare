@@ -79,6 +79,7 @@
   "chk.no_hdr": "O nome indica HDR, mas o vídeo é SDR.",
   "chk.no_hdr10plus": "HDR10+ indicado, mas não detectado (a detecção usa o primeiro quadro).",
   "chk.no_lang": "Sem faixa de áudio nem legendas em {language}.",
+  "chk.lang_unknown": "Idioma desconhecido: o nome não indica se inclui {language}. Verifique.",
   "chk.no_video": "Nenhuma faixa de vídeo encontrada.",
   "chk.partial": "Análise detalhada impossível: apenas o nome e a fonte são avaliados.",
   "chk.remux_lossy": "Remux sem áudio HD sem perdas: a faixa original talvez tenha sido removida.",
@@ -152,6 +153,7 @@
   "tor.note_estimated": "Estimado pelo nome do torrent: o arquivo não foi lido.",
   "tor.note_multi": "Vários arquivos de vídeo (temporada ou lote): apenas o maior é analisado.",
   "tor.note_runtime": "Taxa de bits estimada com uma duração presumida de {min} min.",
+  "tor.note_runtime_known": "Taxa de bits estimada com a duração do outro ficheiro ({min} min).",
   "tor.note_size": "Tamanho desconhecido: a taxa de bits não pode ser estimada.",
   "tor.too_deep": "Arquivo torrent com aninhamento excessivo.",
   "tor.truncated": "Arquivo torrent truncado.",
@@ -376,5 +378,7 @@
   "web.update_failed": "Não foi possível acessar o GitHub para verificar atualizações.",
   "web.update_available": "A versão {version} está disponível.",
   "web.update_none": "Você já tem a versão mais recente ({version}).",
-  "ui.scan_listing": "Procurando vídeos nas suas pastas…"
+  "ui.scan_listing": "Procurando vídeos nas suas pastas…",
+  "ui.unreadable_title": "Ficheiros ilegíveis",
+  "ui.unreadable_sub": "Estes ficheiros não puderam ser analisados: não aparecem nas listas acima."
 }

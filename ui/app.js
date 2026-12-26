@@ -262,7 +262,9 @@
         <div class="section" style="margin-top:40px"><h2 class="section-title">${esc(T("ui.series_title"))} <span class="file-meta">(${esc(T("ui.seasons_n", { n: L.seriesTotal }))})</span></h2>
         <p class="section-sub">${esc(T("ui.series_sub"))}</p><div class="list">${L.series.map(card).join("") || none}</div>${more("series", L.seriesTotal - L.series.length)}</div>
         <div style="margin-top:24px">${btn("up-export", T("ui.export_list"), "", "small")}</div>`
-      : `<div class="card empty" style="margin-top:28px"><p class="drop-title">${esc(T("ui.no_scan_title"))}</p><p>${esc(T("ui.no_scan"))}</p></div>`}`;
+      : L.unreadableTotal ? "" : `<div class="card empty" style="margin-top:28px"><p class="drop-title">${esc(T("ui.no_scan_title"))}</p><p>${esc(T("ui.no_scan"))}</p></div>`}
+      ${L.unreadableTotal ? `<div class="section" style="margin-top:40px"><h2 class="section-title">${esc(T("ui.unreadable_title"))} <span class="file-meta">(${L.unreadableTotal})</span></h2>
+        <p class="section-sub">${esc(T("ui.unreadable_sub"))}</p><div class="list">${L.unreadable.map((u) => `<div class="card up-item"><div><h3 class="up-title"><bdi>${esc(u.name)}</bdi></h3><p class="file-meta"><bdi>${esc(u.folder)}</bdi></p><p class="file-meta err"><bdi>${esc(u.error)}</bdi></p></div></div>`).join("")}</div>${more("unreadable", L.unreadableTotal - L.unreadable.length)}</div>` : ""}`;
   }
   function libraryView() {
     const seg = `<div class="seg" role="group"><button aria-pressed="${ui.lib === "rank"}" data-act="lib" data-v="rank">${esc(T("ui.tab_rank"))}</button><button aria-pressed="${ui.lib === "up"}" data-act="lib" data-v="up">${esc(T("ui.tab_upgrades"))}</button></div>`;

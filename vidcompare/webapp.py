@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import __version__, i18n, updates
+from . import __version__, i18n, storage, updates
 from . import groups as groups_store
 from . import vmaf
 from .cache import Cache
@@ -35,13 +35,13 @@ from .i18n import t
 from .history import History
 from .mediainfo import MediaInfoError, parse_mediainfo
 from .metrics import fmt
-from .models import Evaluation, MediaInfo
+from .models import Evaluation, MediaInfo, score_gap
 from .probe import find_ffprobe, load_media
 from .report import explanations, ranking_rows, size_line, text_report, tracks_text
 from .scoring import (CATEGORY_KEYS, CATEGORY_LABELS, CUSTOM_PROFILE, DEFAULT_PROFILE, LANG_MODES,
                       LEGACY_LANG_MODES, PROFILES, compare, evaluate, profile_label, rank)
 from .torrent import (DEFAULT_RUNTIME_MIN, VIDEO_EXT, TorrentError, TorrentInfo, parse_magnet,
-                      parse_torrent, torrent_to_media)
+                      is_sample, parse_torrent, torrent_to_media)
 from .upgrades import (DEFAULT_LEVEL, LEVELS, build_suggestions, level_label, suggestion_rows,
                        target_parts, wanted_text)
 from .versions import compare_versions as vmaf_guard
@@ -93,25 +93,40 @@ def settings_path() -> Path:
 
 
 class Store:
-    """Réglages de l'utilisateur, gardés dans un petit fichier JSON."""
+    """Réglages de l'utilisateur, gardés dans un petit fichier JSON.
 
-    def __init__(self, path: Path | None = None):
+    `overrides` : valeurs valables pour cette exécution seulement, jamais enregistrées.
+    """
+
+    def __init__(self, path: Path | None = None, overrides: dict | None = None):
         self.path = path or settings_path()
-        try:
-            self.data: dict = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            self.data = {}
+        self.overrides = dict(overrides or {})
+        self.data: dict = {}
+        self._stamp = None
+        self._refresh()
+
+    def _refresh(self) -> None:
+        now = storage.stamp(self.path)
+        if now != self._stamp:          # modifié par l'autre programme (fenêtre ou ligne de commande)
+            self._stamp = now
+            self.data = storage.read_json(self.path, {})
 
     def get(self, key, default=None):
+        if key in self.overrides:
+            return self.overrides[key]
+        self._refresh()
         return self.data.get(key, default)
 
     def set(self, key, value) -> None:
-        self.data[key] = value
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
+            with storage.locked(self.path):
+                self._stamp = None
+                self._refresh()
+                self.data[key] = value
+                storage.write_json(self.path, self.data)
+                self._stamp = storage.stamp(self.path)
         except OSError:
-            pass      # un réglage non sauvegardé ne doit jamais bloquer l'application
+            self.data[key] = value    # un réglage non sauvegardé ne doit jamais bloquer l'application
 
 
 @dataclass
@@ -130,7 +145,10 @@ class Item:
 class Api:
     """Tout ce que l'interface peut demander. Les attributs commencent par « _ » pour rester privés."""
 
-    def __init__(self, store: Store | None = None, history: History | None = None, cache: Cache | None = None):
+    def __init__(self, store: Store | None = None, history: History | None = None, cache: Cache | None = None,
+                 headless: bool = False):
+        """`headless` : ligne de commande. Pas de contrôle de version au démarrage, et le ménage des
+        dossiers temporaires est laissé à la fenêtre, qui peut être ouverte en même temps."""
         self._lock = threading.RLock()
         self._store = store or Store()
         self._history = history or History()
@@ -142,9 +160,10 @@ class Api:
         # Deux files séparées : l'analyse d'une case A ou B ne doit jamais attendre derrière un scan de 3000 fichiers.
         self._pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="vc-interactif")
         self._scan_pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="vc-scan")
-        self._up_limit = {"films": UP_PAGE, "series": UP_PAGE}   # lignes affichées dans chaque liste
+        self._up_limit = self._first_pages()  # lignes affichées dans chaque liste
         self._rev = 0                         # change à chaque réglage : invalide les pistes d'amélioration
         self._up_infos: list[MediaInfo] = []
+        self._unreadable: list[dict] = []     # fichiers que le dernier scan n'a pas pu lire
         self._up_ver = 0
         self._up_cache: tuple | None = None
         self._scan: dict | None = None
@@ -152,8 +171,10 @@ class Api:
         self._visual = {"busy": False, "text": "", "error": False, "key": None}
         self._last_recorded: tuple | None = None
         self._last_push = 0.0
+        self._save_to: str | None = None      # ligne de commande : chemin d'export déjà choisi
         setup_logging()
-        self._sweep_old_temp()
+        if not headless:
+            self._sweep_old_temp()
         self._frames_dir = tempfile.mkdtemp(prefix="vidcompare_")
         atexit.register(shutil.rmtree, self._frames_dir, True)
         self._frames_cache: dict[tuple, dict] = {}
@@ -161,8 +182,12 @@ class Api:
         log.info("VidCompare %s démarré", __version__)
         self._update: dict | None = None      # {'version', 'url'} si une version plus récente existe
         self._update_msg: str | None = None
-        if self._store.get("update_check", True):
+        if not headless and self._store.get("update_check", True):
             self._pool.submit(self._auto_update_check)
+
+    @staticmethod
+    def _first_pages() -> dict[str, int]:
+        return {"films": UP_PAGE, "series": UP_PAGE, "unreadable": UP_PAGE}
 
     @staticmethod
     def _sweep_old_temp() -> None:
@@ -215,16 +240,29 @@ class Api:
         return lv if lv in LEVELS else DEFAULT_LEVEL
 
     # ------------------------------------------------------------------ évaluation
-    def _info_of(self, item: Item) -> MediaInfo | None:
-        return torrent_to_media(item.torrent, self._runtime()) if item.torrent else item.info
+    def _info_of(self, item: Item, known_seconds: float | None = None) -> MediaInfo | None:
+        return torrent_to_media(item.torrent, self._runtime(), known_seconds) if item.torrent else item.info
+
+    def _pair_evals(self, evals: dict[int, Evaluation]) -> dict[int, Evaluation]:
+        """Les évaluations des cases A et B : un torrent y emprunte la durée du fichier d'en face."""
+        ia, ib = self._slot["A"], self._slot["B"]
+        out = dict(evals)
+        for mine, other in ((ia, ib), (ib, ia)):
+            if mine in out and other in self._items and self._items[mine].torrent:
+                info = self._items[other].info
+                if info and info.real_duration:
+                    out[mine] = self._evaluate(self._info_of(self._items[mine], info.real_duration))
+        return out
+
+    def _evaluate(self, info: MediaInfo) -> Evaluation:
+        return evaluate(info, device=self._device(), lang=self._lang(), lang_code=self._content_lang())
 
     def _evals(self) -> dict[int, Evaluation]:
-        dev, lang, code = self._device(), self._lang(), self._content_lang()
         out = {}
         for item in self._items.values():
             info = self._info_of(item)
             if info is not None:
-                out[item.id] = evaluate(info, device=dev, lang=lang, lang_code=code)
+                out[item.id] = self._evaluate(info)
         return out
 
     # ------------------------------------------------------------------ état pour l'interface
@@ -237,21 +275,22 @@ class Api:
         evals = self._evals()
         weights = self._weights()
         ia, ib = self._slot["A"], self._slot["B"]
+        pair = self._pair_evals(evals)
         state = {
             "ffmpeg": {"ok": bool(self._ffprobe()), "hasFfmpeg": bool(vmaf.find_ffmpeg(self._store.get("ffprobe")))},
             "theme": self._store.get("theme", "cinema"), "version": __version__,
             "walking": self._walking > 0, "update": self._update, "updateCheck": bool(self._store.get("update_check", True)),
             "lang": i18n.get_language(), "rtl": i18n.is_rtl(),
             "toast": self._toast,
-            "slots": {tag: self._slot_state(tag, evals) for tag in "AB"},
+            "slots": {tag: self._slot_state(tag, pair) for tag in "AB"},
             "result": None,
             "ranking": self._ranking_state(evals, weights),
             "library": self._library_state(weights),
             "history": [],
             "settings": self._settings_state(),
         }
-        if ia in evals and ib in evals:
-            cmp = compare(evals[ia], evals[ib], weights)
+        if ia in pair and ib in pair:
+            cmp = compare(pair[ia], pair[ib], weights)
             state["result"] = self._result_state(cmp, ia, ib)
             self._record_history(cmp, ia, ib)
         state["history"] = self._history_state()      # après l'enregistrement : la ligne du jour est incluse
@@ -274,6 +313,8 @@ class Api:
                           if ev.cats[k].score is not None and ev.cats[k].value]
             if ev.info.from_name:
                 d["note"] = t("web.estimated_note")
+                if ev.info.runtime_borrowed:
+                    d["note"] += " " + t("tor.note_runtime_known", min=round(ev.info.duration / 60))
         return d
 
     def _result_state(self, cmp, ia: int, ib: int) -> dict:
@@ -297,7 +338,7 @@ class Api:
             "versions": [{"level": w.level, "text": w.text} for w in issues],
             "versionsBlock": needs_confirmation(issues),
             "total": {"A": round(cmp.total_a, 1), "B": round(cmp.total_b, 1)},
-            "winner": cmp.winner, "gap": round(abs(cmp.total_a - cmp.total_b), 1), "partial": cmp.partial,
+            "winner": cmp.winner, "gap": abs(cmp.gap), "partial": cmp.partial,
             "reasons": reasons, "sizeNote": size_line(cmp) or "",
             "rows": [{"key": c.label, "a": [c.a.value, c.a.score], "b": [c.b.value, c.b.score],
                       "adv": round(c.points, 1)} for c in cmp.contributions],
@@ -335,6 +376,9 @@ class Api:
         lib = {"folders": list(self._store.get("up_folders", [])), "level": level,
                "levels": [[k, level_label(k)] for k in LEVELS],
                "wanted": wanted_text(parts), "scan": None, "summary": "", "films": [], "series": []}
+        if not self._scan:
+            lib["unreadable"] = self._unreadable[: self._up_limit["unreadable"]]
+            lib["unreadableTotal"] = len(self._unreadable)
         if self._scan:
             lib["scan"] = {k: self._scan[k] for k in ("phase", "done", "total", "cached", "failed")}
         if self._up_infos and not self._scan:
@@ -346,7 +390,7 @@ class Api:
                 self._up_cache = (key, films, series, ok, total)
             _, films, series, ok, total = self._up_cache
             conv = lambda s: {"title": s.display, "now": round(s.current, 1), "target": round(s.target, 1),
-                              "gain": round(s.gain, 1),
+                              "gain": score_gap(s.target, s.current),
                               "fix": [f"{i.label} : {i.now} → {i.wanted}" for i in s.improvements],
                               "size": t("unit.gb", v=fmt(s.size_bytes / 1e9)), "folder": s.folder}
             # Seules les premières lignes partent vers l'écran : 3000 fichiers pesaient 719 Ko à chaque envoi.
@@ -358,6 +402,7 @@ class Api:
         return lib
 
     def _history_state(self) -> list[dict]:
+        self._history.refresh()
         out = []
         for idx, e in self._history.newest_first():
             d = e["date"]
@@ -470,12 +515,16 @@ class Api:
             with self._lock:
                 return self._done(str(exc))
         with self._lock:
-            item = Item(self._next, "report", info.filename, info=info, source=f"mediainfo:{info.filename}")
-            self._next += 1
-            self._items[item.id] = item
+            item = self._add_report(info)
             self._release(tag)
             self._slot[tag] = item.id
             return self._done()
+
+    def _add_report(self, info: MediaInfo, ranked: bool = False) -> Item:
+        item = Item(self._next, "report", info.filename, info=info, ranked=ranked, source=f"mediainfo:{info.filename}")
+        self._next += 1
+        self._items[item.id] = item
+        return item
 
     def clear_slot(self, tag: str) -> dict:
         with self._lock:
@@ -490,8 +539,7 @@ class Api:
                 for root, _, names in os.walk(p):
                     for n in sorted(names):
                         f = os.path.join(root, n)
-                        if Path(n).suffix.lower() in VIDEO_EXT and not (
-                                "sample" in n.lower() and os.path.getsize(f) < 100_000_000):
+                        if Path(n).suffix.lower() in VIDEO_EXT and not is_sample(n, os.path.getsize(f)):
                             files.append(f)
             else:
                 files.append(p)
@@ -594,7 +642,7 @@ class Api:
             if name in LEVELS:
                 self._store.set("up_level", name)
                 self._rev += 1
-                self._up_limit = {"films": UP_PAGE, "series": UP_PAGE}
+                self._up_limit = self._first_pages()
             return self._done()
 
     def up_more(self, kind: str) -> dict:
@@ -613,8 +661,9 @@ class Api:
             if self._scan:
                 return self._done()
             token = object()
-            self._up_limit = {"films": UP_PAGE, "series": UP_PAGE}
+            self._up_limit = self._first_pages()
             self._up_infos = []
+            self._unreadable = []
             self._scan = {"token": token, "phase": "listing", "done": 0, "total": 0, "cached": 0, "failed": 0, "capped": False}
         self._scan_pool.submit(self._scan_list, token, folders)
         return self.get_state()
@@ -655,9 +704,10 @@ class Api:
             if not self._scan or self._scan["token"] is not token:
                 return
         try:
-            info, ok = load_media(path, self._store.get("ffprobe")), True
+            info, ok, why = load_media(path, self._store.get("ffprobe")), True, ""
         except Exception as exc:  # noqa: BLE001
             info, ok = None, False
+            why = (str(exc).strip().splitlines() or [type(exc).__name__])[-1][:200]
             log.warning("Scan : %s illisible : %s", path, exc)
         with self._lock:
             if not self._scan or self._scan["token"] is not token:
@@ -667,6 +717,7 @@ class Api:
                 self._cache.put(path, info)
             else:
                 self._scan["failed"] += 1
+                self._unreadable.append({"name": Path(path).name, "folder": str(Path(path).parent), "error": why})
             self._scan["done"] += 1
             finished = self._scan["done"] >= self._scan["total"]
         if finished:
@@ -679,6 +730,7 @@ class Api:
             if not self._scan or self._scan["token"] is not token:
                 return
             self._cache.save()
+            self._unreadable.sort(key=lambda u: (u["folder"].lower(), u["name"].lower()))
             self._up_ver += 1
             failed, capped = self._scan["failed"], self._scan["capped"]
             self._scan = None
@@ -836,18 +888,14 @@ class Api:
 
     def group_set(self, name: str, bonus: float) -> dict:
         with self._lock:
-            data = groups_store.load()
             if name.strip():
-                data[name.strip()] = float(bonus)
-                groups_store.save(data)
+                groups_store.update(name.strip(), float(bonus))
                 self._rev += 1
             return self._done()
 
     def group_remove(self, name: str) -> dict:
         with self._lock:
-            data = groups_store.load()
-            data.pop(name, None)
-            groups_store.save(data)
+            groups_store.update(name, None)
             self._rev += 1
             return self._done()
 
@@ -876,23 +924,27 @@ class Api:
         if not ready:
             return {"ok": False, "error": t("web.visual_unavailable_short")}
         a, b, ffmpeg = ready
-        times = vmaf.sample_times(a.duration, b.duration)
-
-        def one(i: int, t: float) -> dict:
-            key = (a.path, a.size_bytes, b.path, b.size_bytes, round(t, 2))
-            if key not in self._frames_cache:       # une image déjà extraite n'est pas refaite
-                png = vmaf.side_by_side(ffmpeg, a, b, t, Path(self._frames_dir) / f"image{len(self._frames_cache)}_{i}.png")
-                self._frames_cache[key] = {"t": round(t), "src": "data:image/png;base64," +
-                                           base64.b64encode(png.read_bytes()).decode()}
-            return self._frames_cache[key]
         try:
-            with ThreadPoolExecutor(max_workers=len(times)) as pool:       # les extraits en parallèle
-                frames = list(pool.map(lambda it: one(*it), enumerate(times)))
+            frames = [{"t": round(t), "src": "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode()}
+                      for t, png in self._extract_frames(a, b, ffmpeg)]
         except Exception as exc:  # noqa: BLE001
             log.warning("Images côte à côte : %s", exc)
             return {"ok": False, "error": str(exc)}
         warnings = [{"level": w.level, "text": w.text} for w in vmaf_guard(a, b)]
         return {"ok": True, "frames": frames, "nameA": a.filename, "nameB": b.filename, "warnings": warnings}
+
+    def _extract_frames(self, a, b, ffmpeg) -> list[tuple]:
+        """[(instant, png côte à côte)], en parallèle. Une image déjà extraite n'est pas refaite."""
+        times = vmaf.sample_times(a.duration, b.duration)
+
+        def one(i: int, at: float) -> tuple:
+            key = (a.path, a.size_bytes, b.path, b.size_bytes, round(at, 2))
+            if key not in self._frames_cache:
+                self._frames_cache[key] = vmaf.side_by_side(
+                    ffmpeg, a, b, at, Path(self._frames_dir) / f"image{len(self._frames_cache)}_{i}.png")
+            return at, self._frames_cache[key]
+        with ThreadPoolExecutor(max_workers=len(times)) as pool:
+            return list(pool.map(lambda it: one(*it), enumerate(times)))
 
     def run_vmaf(self) -> dict:
         with self._lock:
@@ -901,12 +953,12 @@ class Api:
                 return self._done()
             a, b, ffmpeg = ready
             ia, ib = self._slot["A"], self._slot["B"]
-            evals = self._evals()
+            evals = self._pair_evals(self._evals())
             cmp = compare(evals[ia], evals[ib], self._weights())
             ref_tag = "B" if cmp.winner == "B" else "A"
             ref, dist = (a, b) if ref_tag == "A" else (b, a)
             dist_tag = "B" if ref_tag == "A" else "A"
-            self._visual.update(busy=True, text=t("web.measuring"), error=False)
+            self._visual.update(busy=True, text=t("web.measuring"), error=False, score=None)
         threading.Thread(target=self._vmaf_worker, args=(ffmpeg, ref, dist, ref_tag, dist_tag), daemon=True).start()
         return self.get_state()
 
@@ -921,6 +973,7 @@ class Api:
             text = t("web.vmaf_result", dist=dist_tag, ref=ref_tag, score=fmt(score), desc=vmaf.describe(score),
                      n=len(times), sec=vmaf.SAMPLE_SECONDS, hdr=hdr)
             err = False
+            self._visual.update(score=round(score, 2), reference=ref_tag, distorted=dist_tag)
         except Exception as exc:  # noqa: BLE001
             text, err = t("web.error_prefix") + str(exc), True
             log.warning("VMAF : %s", exc)
@@ -931,7 +984,7 @@ class Api:
     # ------------------------------------------------------------------ exports et fenêtres
     def _dialog(self, mode: str, file_types=(), multiple: bool = False, save_name: str = "") -> list[str]:
         if self._window is None:
-            return []
+            return [self._save_to] if mode == "save" and self._save_to else []
         import webview
         kind = {"open": webview.FileDialog.OPEN, "folder": webview.FileDialog.FOLDER,
                 "save": webview.FileDialog.SAVE}[mode]
@@ -955,7 +1008,7 @@ class Api:
     def save_report(self) -> dict:
         with self._lock:
             ia, ib = self._slot["A"], self._slot["B"]
-            evals = self._evals()
+            evals = self._pair_evals(self._evals())
             if ia not in evals or ib not in evals:
                 return self._done()
             text = text_report(compare(evals[ia], evals[ib], self._weights()))
@@ -1016,9 +1069,11 @@ class Api:
 
     def pick_ffprobe(self) -> dict:
         paths = self._dialog("open", file_types=("ffprobe (ffprobe*.exe)", t("web.all_files") + " (*.*)"))
+        return self.set_ffprobe(paths[0]) if paths else self.get_state()
+
+    def set_ffprobe(self, path: str) -> dict:
         with self._lock:
-            if paths:
-                self._store.set("ffprobe", paths[0])
+            self._store.set("ffprobe", path)
             return self._done()
 
 

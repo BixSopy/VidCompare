@@ -1,0 +1,12 @@
+{
+  "name": "vidcompare",
+  "description": "VidCompare plugin for Claude Code",
+  "owner": { "name": "BixSopy" },
+  "plugins": [
+    {
+      "name": "vidcompare",
+      "source": "./",
+      "description": "Which of these video files is better? Scores out of 100 with the reasons, computed locally."
+    }
+  ]
+}

@@ -1,11 +1,11 @@
 """Mémoire des analyses : un fichier déjà lu et inchangé n'est pas relu au scan suivant."""
 from __future__ import annotations
 
-import json
 import os
 from dataclasses import asdict
 from pathlib import Path
 
+from . import storage
 from .models import AudioTrack, MediaInfo
 
 
@@ -38,12 +38,8 @@ def info_from_dict(d: dict) -> MediaInfo:
 class Cache:
     def __init__(self, path: Path | None = None):
         self.path = path or default_path()
-        self.data: dict[str, dict] = {}
-        self._dirty = False
-        try:
-            self.data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            self.data = {}
+        self.data: dict[str, dict] = storage.read_json(self.path, {})
+        self._new: dict[str, dict] = {}       # analyses pas encore écrites
 
     def get(self, media_path: str) -> MediaInfo | None:
         k = _key(media_path)
@@ -57,15 +53,15 @@ class Cache:
     def put(self, media_path: str, info: MediaInfo) -> None:
         k = _key(media_path)
         if k is not None and not info.partial:
-            self.data[k] = info_to_dict(info)
-            self._dirty = True
+            self.data[k] = self._new[k] = info_to_dict(info)
 
     def save(self) -> None:
-        if not self._dirty:
+        if not self._new:
             return
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(json.dumps(self.data), encoding="utf-8")
-            self._dirty = False
+            with storage.locked(self.path):
+                self.data = {**storage.read_json(self.path, {}), **self._new}
+                storage.write_json(self.path, self.data)
+            self._new = {}
         except OSError:
             pass   # le cache est un confort : une erreur d'écriture ne doit rien bloquer

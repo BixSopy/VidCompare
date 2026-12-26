@@ -12,6 +12,8 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
+from . import storage
+
 LIMIT = 10
 
 
@@ -44,16 +46,30 @@ def load(path: Path | None = None) -> dict[str, float]:
 
 def save(data: dict[str, float], path: Path | None = None) -> None:
     p = path or default_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
     clean = {str(k).strip(): _clamp(v) for k, v in data.items() if str(k).strip()}
-    p.write_text(json.dumps(clean, ensure_ascii=False, indent=1), encoding="utf-8")
+    storage.write_json(p, clean, indent=1)
     reload()
 
 
-@lru_cache(maxsize=1)
-def bonuses() -> dict[str, float]:
+def update(name: str, bonus: float | None) -> None:
+    """Ajoute, change ou retire (`None`) un groupe sans perdre ce qu'un autre programme vient d'écrire."""
+    with storage.locked(default_path()):
+        data = load()
+        if bonus is None:
+            data.pop(name, None)
+        else:
+            data[name] = bonus
+        save(data)
+
+
+@lru_cache(maxsize=4)
+def _bonuses(_stamp) -> dict[str, float]:
     return {k.lower(): v for k, v in load().items()}
 
 
+def bonuses() -> dict[str, float]:
+    return _bonuses(storage.stamp(default_path()))
+
+
 def reload() -> None:
-    bonuses.cache_clear()
+    _bonuses.cache_clear()

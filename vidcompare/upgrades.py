@@ -13,7 +13,7 @@ from pathlib import Path
 from .device import Device, effective_audio, effective_hdr
 from .i18n import t
 from .metrics import fmt
-from .models import Evaluation
+from .models import Evaluation, score_gap
 from .parse_name import NameClaims, parse_name
 from .scoring import (AUDIO_SCORES, CATEGORY_KEYS, CATEGORY_LABELS, CHANNEL_SCORES, CODEC_SCORES,
                       HDR_SCORES, PROFILES, RESOLUTION_SCORES, SOURCE_SCORES, total_score)
@@ -215,7 +215,7 @@ def suggestion_rows(films: list[Suggestion], series: list[Suggestion]) -> list[d
                 t("csv.type"): t("csv.series" if s.kind == "Série" else "csv.film"), t("csv.priority"): rank_,
                 t("csv.title"): s.title, t("csv.season"): s.season or "", t("csv.files"): s.files,
                 t("csv.current"): round(s.current, 1), t("csv.target"): round(s.target, 1),
-                t("csv.gain"): round(s.gain, 1), t("csv.improve"): improvement_text(s),
+                t("csv.gain"): score_gap(s.target, s.current), t("csv.improve"): improvement_text(s),
                 t("csv.aim"): s.wanted, t("csv.size_gb"): round(s.size_bytes / 1e9, 2), t("csv.folder"): s.folder,
             })
     return rows

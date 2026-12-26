@@ -79,6 +79,7 @@
   "chk.no_hdr": "The name claims HDR, but the video is SDR.",
   "chk.no_hdr10plus": "HDR10+ claimed but not detected (detection is done on the first frame).",
   "chk.no_lang": "Neither audio track nor subtitles in {language}.",
+  "chk.lang_unknown": "Unknown language: the name does not say whether {language} is included. Please check.",
   "chk.no_video": "No video track found.",
   "chk.partial": "Detailed analysis is impossible: only the name and source are scored.",
   "chk.remux_lossy": "Remux without lossless HD audio: the original track may have been removed.",
@@ -152,6 +153,7 @@
   "tor.note_estimated": "Estimated from the torrent name: the file was not read.",
   "tor.note_multi": "Several video files (season or batch): only the largest is analyzed.",
   "tor.note_runtime": "Bitrate estimated with an assumed duration of {min} min.",
+  "tor.note_runtime_known": "Bitrate estimated with the other file's duration ({min} min).",
   "tor.note_size": "Unknown size: the bitrate cannot be estimated.",
   "tor.too_deep": "Torrent file too deeply nested.",
   "tor.truncated": "Torrent file truncated.",
@@ -376,5 +378,7 @@
   "web.update_failed": "Could not reach GitHub to check for updates.",
   "web.update_available": "Version {version} is available.",
   "web.update_none": "You have the latest version ({version}).",
-  "ui.scan_listing": "Looking for videos in your folders…"
+  "ui.scan_listing": "Looking for videos in your folders…",
+  "ui.unreadable_title": "Unreadable files",
+  "ui.unreadable_sub": "These files could not be analyzed: they are not in the lists above."
 }

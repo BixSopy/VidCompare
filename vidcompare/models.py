@@ -4,6 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 
+def score_gap(a: float, b: float) -> float:
+    return round(round(a, 1) - round(b, 1), 1)
+
+
 @dataclass
 class AudioTrack:
     index: int
@@ -39,6 +43,15 @@ class MediaInfo:
     from_name: bool = False                   # estimé d'après un nom de torrent, fichier non lu
     claims: object | None = None              # NameClaims déjà fusionnés (torrents)
     notes: list[str] = field(default_factory=list)
+    runtime_borrowed: bool = False            # torrent estimé avec la durée de l'autre fichier
+
+    @property
+    def real_duration(self) -> float | None:
+        """Durée lue (fichier ou rapport), utilisable pour estimer le débit du fichier comparé.
+
+        Sous 3 minutes c'est un extrait, pas la durée du film.
+        """
+        return None if self.from_name or not self.duration or self.duration < 180 else self.duration
 
 
 @dataclass
@@ -95,3 +108,8 @@ class Comparison:
     contributions: list[Contribution]
     winner: str              # "A" | "B" | "égalité"
     partial: bool
+
+    @property
+    def gap(self) -> float:
+        """Écart A moins B, calculé sur les notes telles qu'affichées (74,5 et 68,1 font 6,4)."""
+        return score_gap(self.total_a, self.total_b)
