@@ -392,7 +392,7 @@ class Api:
             conv = lambda s: {"title": s.display, "now": round(s.current, 1), "target": round(s.target, 1),
                               "gain": score_gap(s.target, s.current),
                               "fix": [f"{i.label} : {i.now} → {i.wanted}" for i in s.improvements],
-                              "size": t("unit.gb", v=fmt(s.size_bytes / 1e9)), "folder": s.folder}
+                              "size": t("unit.gb", v=fmt(s.size_bytes / 1e9)), "folder": s.folder, "file": s.file}
             # Seules les premières lignes partent vers l'écran : 3000 fichiers pesaient 719 Ko à chaque envoi.
             lib["films"] = [conv(s) for s in films[: self._up_limit["films"]]]
             lib["series"] = [conv(s) for s in series[: self._up_limit["series"]]]

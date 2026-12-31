@@ -107,6 +107,7 @@ class Suggestion:
     improvements: list[Improvement] = field(default_factory=list)
     wanted: str = ""
     folder: str = ""
+    file: str = ""               # nom du fichier, vide pour une saison de plusieurs épisodes
 
     @property
     def display(self) -> str:
@@ -196,7 +197,8 @@ def build_suggestions(evals: list[Evaluation], weights: dict[str, float] | None 
         sug = Suggestion(kind=first[4], title=first[2], season=first[3], files=n,
                          size_bytes=sum(m[0].info.size_bytes for m in members), current=cur,
                          target=cur + gain, gain=gain, improvements=imps[:3], wanted=wanted,
-                         folder=str(Path(first[0].info.path).parent))
+                         folder=str(Path(first[0].info.path).parent),
+                         file=Path(first[0].info.path).name if n == 1 else "")
         (series if sug.kind == "Série" else films).append(sug)
     for lst in (films, series):
         lst.sort(key=lambda s: (-s.gain, s.current, s.title.lower()))

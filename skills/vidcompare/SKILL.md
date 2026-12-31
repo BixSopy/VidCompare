@@ -1,7 +1,7 @@
 ---
 name: vidcompare
 description: Compare the quality of video files, .torrent files, magnet links or MediaInfo reports and say which one is better, with a score out of 100 and the reasons. Use when the user asks which of two or more files is the best quality ("which one should I keep?", "c'est quoi la meilleure qualité entre ces deux fichiers ?"), asks what a video file contains or how good it is (resolution, HDR, Dolby Vision, Atmos, Remux, fake 4K), wants to rank a folder of movies or episodes, find which ones are worth upgrading, compare frames side by side or measure VMAF, or manage VidCompare's history and settings.
-allowed-tools: Bash(python "${CLAUDE_SKILL_DIR}/scripts/run.py" comparer *), Bash(python "${CLAUDE_SKILL_DIR}/scripts/run.py" noter *), Bash(python "${CLAUDE_SKILL_DIR}/scripts/run.py" classer *)
+allowed-tools: Bash(python "${CLAUDE_SKILL_DIR}/scripts/run.py" comparer *), Bash(python "${CLAUDE_SKILL_DIR}/scripts/run.py" noter *), Bash(python "${CLAUDE_SKILL_DIR}/scripts/run.py" classer *), PowerShell(python "${CLAUDE_SKILL_DIR}/scripts/run.py" comparer *), PowerShell(python "${CLAUDE_SKILL_DIR}/scripts/run.py" noter *), PowerShell(python "${CLAUDE_SKILL_DIR}/scripts/run.py" classer *)
 ---
 
 # VidCompare

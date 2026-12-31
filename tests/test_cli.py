@@ -77,7 +77,7 @@ def test_library_lists_unreadable_files_without_saving_the_folder(run, tmp_path,
     monkeypatch.setattr(webapp, "load_media", load)
     csv = tmp_path / "pistes.csv"
     code, out = run("bibliotheque", str(folder), "--csv", str(csv))
-    assert code == 0 and out["films"] and out["unreadable"][0]["name"] == "casse.mkv" and csv.exists()
+    assert code == 0 and out["films"][0]["file"] == "Bon.2024.1080p.WEB-DL.mkv" and out["unreadable"][0]["name"] == "casse.mkv" and csv.exists()
     assert "up_folders" not in settings(tmp_path)
 
 
